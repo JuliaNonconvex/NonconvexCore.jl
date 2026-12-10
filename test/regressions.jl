@@ -53,15 +53,7 @@
             vm, x0, _ = tovecmodel(m)
             convstate = ConvergenceState{Float64}()
             s = Solution(
-                x0,
-                x0,
-                Float64[],
-                0.0,
-                0.0,
-                [-1.0],
-                Float64[],
-                zeros(0, 1),
-                convstate,
+                x0, x0, Float64[], 0.0, 0.0, [-1.0], Float64[], zeros(0, 1), convstate
             )
             _, residual, _, _ = getresiduals(s, vm, KKTCriteria())
             @test residual == 0.0
