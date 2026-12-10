@@ -47,6 +47,20 @@
             end
         end
 
+        @testset "Fixed-variable KKT normal cone" begin
+            m = Model(x -> -x[1])
+            addvar!(m, [0.0], [0.0])
+            vm, x0, _ = tovecmodel(m)
+            convstate = ConvergenceState{Float64}()
+            s = Solution(
+                x0, x0, Float64[], 0.0, 0.0, [-1.0], Float64[], zeros(0, 1), convstate
+            )
+            _, residual, _, _ = getresiduals(s, vm, KKTCriteria())
+            @test residual == 0.0
+            _, residual_ipopt, _, _ = getresiduals(s, vm, IpoptCriteria())
+            @test residual_ipopt == 0.0
+        end
+
         @testset "VectorOfFunctions constructor" begin
             vof = VectorOfFunctions(())
             @test isempty(vof([1.0, 2.0]))
@@ -108,6 +122,35 @@
             @test correctsolution!(s, vm, nothing) === s
         end
     end
+end
+
+@testitem "Feasibility includes integer and legacy semidefinite domains" begin
+    using NonconvexCore, Test
+
+    integer_model = Model(x -> sum(abs2, x))
+    addvar!(integer_model, [0.0, 0.0], [1.0, 3.0]; integer=[true, true])
+    integer_vm, _, _ = NonconvexCore.tovecmodel(integer_model)
+    @test isfeasible(integer_vm, [1.0, 2.0])
+    @test !isfeasible(integer_vm, [0.5, 2.0])
+    @test !isfeasible(integer_vm, [0.5, 2.0]; ctol=1.0)
+    @test !isfeasible(integer_vm, [1.0, 2.5])
+    @test !isfeasible(integer_vm, [NaN, 2.0])
+    @test !isfeasible(integer_vm, [1.0])
+    @test_throws ArgumentError isfeasible(integer_vm, [1.0, 2.0]; ctol=-1.0)
+    @test_throws ArgumentError isfeasible(integer_vm, [1.0, 2.0]; itol=-1.0)
+
+    psd_model = Model(x -> x[1]^2)
+    addvar!(psd_model, [-2.0], [2.0])
+    add_sd_constraint!(psd_model, x -> [x[1] - 1.0;;])
+    psd_vm, _, _ = NonconvexCore.tovecmodel(psd_model)
+    @test isfeasible(psd_vm, [1.0])
+    @test !isfeasible(psd_vm, [0.0])
+
+    set_model = Model(x -> sum(abs2, x))
+    add_set_variable!(set_model, Simplex(2); init=[0.5, 0.5])
+    set_vm, _, _ = NonconvexCore.tovecmodel(set_model)
+    @test isfeasible(set_vm, [0.25, 0.75])
+    @test !isfeasible(set_vm, [0.25, 0.5])
 end
 
 @testitem "Regression: multi-scalar chunks and integer flags (#48)" begin

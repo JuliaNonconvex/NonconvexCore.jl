@@ -43,6 +43,7 @@ NonconvexCore.jump_objective_gradient
 NonconvexCore.jump_jacobian
 NonconvexCore.jump_jacobian_structure
 NonconvexCore.jump_hessian_structure
+NonconvexCore.jump_evaluator
 ```
 
 ```@docs

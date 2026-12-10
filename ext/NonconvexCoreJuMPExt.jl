@@ -475,8 +475,7 @@ function _dict_model_from_jump_expressions(
     set_objective!(dict_model, JuMPModelObjective(je, ks))
     je.nineq > 0 &&
         add_ineq_constraint!(dict_model, JuMPModelIneq(je, ks); flags=ineq_flags)
-    je.neq > 0 &&
-        add_eq_constraint!(dict_model, JuMPModelEq(je, ks); flags=eq_flags)
+    je.neq > 0 && add_eq_constraint!(dict_model, JuMPModelEq(je, ks); flags=eq_flags)
     return dict_model
 end
 
