@@ -36,17 +36,47 @@ function VecModel(obj, eq, ineq, sd, box_min, box_max, init, integer)
     )
 end
 
-function isfeasible(model::VecModel, x::AbstractVector; ctol=1e-4)
-    feas =
-        all(getmin(model) .<= x .<= getmax(model)) &&
-        all(getineqconstraints(model)(x) .<= ctol) &&
-        all(-ctol .<= geteqconstraints(model)(x) .<= ctol)
-    if feas && length(model.set_constraints.fs) > 0
-        feas = all(
-            all(v -> v <= ctol, set_violation(c, x)) for c in model.set_constraints.fs
-        )
+"""
+    isfeasible(model::VecModel, x; ctol=1e-4, btol=1e-8, itol=1e-8)
+
+Check primal feasibility against the original vectorized model, including
+legacy semidefinite constraints, function-in-set constraints, bounds and
+integer domains. `ctol`, `btol` and `itol` independently control constraint,
+bound and integrality tolerances.
+"""
+function isfeasible(model::VecModel, x::AbstractVector; ctol=1e-4, btol=1e-8, itol=1e-8)
+    for (name, tol) in ((:ctol, ctol), (:btol, btol), (:itol, itol))
+        tol >= 0 || throw(ArgumentError("$name must be nonnegative, got $tol."))
     end
-    return feas
+    length(x) == length(model.box_min) || return false
+    all(isfinite, x) || return false
+
+    feas = all(model.box_min .- btol .<= x .<= model.box_max .+ btol)
+    feas || return false
+
+    # Integer domains are part of primal feasibility, not merely a solver
+    # capability declaration. Bounds encode binary domains where applicable.
+    for i in eachindex(model.integer)
+        if model.integer[i] && abs(x[i] - round(x[i])) > itol
+            return false
+        end
+    end
+
+    ineq = getineqconstraints(model)(x)
+    all(v -> isfinite(v) && v <= ctol, ineq) || return false
+
+    eq = geteqconstraints(model)(x)
+    all(v -> isfinite(v) && abs(v) <= ctol, eq) || return false
+
+    for c in model.sd_constraints.fs
+        values = set_violation(tosetconstraint(c), x)
+        all(v -> isfinite(v) && v <= ctol, values) || return false
+    end
+    for c in model.set_constraints.fs
+        values = set_violation(c, x)
+        all(v -> isfinite(v) && v <= ctol, values) || return false
+    end
+    return true
 end
 
 function addvar!(m::VecModel, lb::Real, ub::Real; init::Real=lb, integer=false)

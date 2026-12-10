@@ -144,7 +144,9 @@ function getresiduals(solution::Solution, model::AbstractModel, ::KKTCriteria)
     T = eltype(x)
     res = maximum(1:length(x)) do j
         @views temp = ∇f[j] + dot(∇g[:, j], λ)
-        if xmin[j] >= x[j]
+        if xmin[j] == xmax[j]
+            return zero(T)
+        elseif xmin[j] >= x[j]
             return abs(min(0, temp))
         elseif x[j] >= xmax[j]
             return max(0, temp)
@@ -163,7 +165,9 @@ function getresiduals(solution::Solution, model::AbstractModel, ::IpoptCriteria)
     n, m, s = length(x), length(λ), zero(T)
     res = maximum(1:n) do j
         @views temp = ∇f[j] + dot(∇g[:, j], λ)
-        if xmin[j] >= x[j]
+        if xmin[j] == xmax[j]
+            return zero(T)
+        elseif xmin[j] >= x[j]
             dj = temp
             s += max(dj, 0)
             return abs(min(0, dj))
